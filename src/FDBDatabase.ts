@@ -193,7 +193,7 @@ class FDBDatabase extends FakeEventTarget {
         const scope =
             typeof storeNames === "object" &&
             storeNames !== null &&
-            storeNames[Symbol.iterator] !== undefined
+            storeNames[Symbol.iterator] != null
                 ? Array.from(storeNames, (storeName) => `${storeName}`)
                 : [`${storeNames}`];
 
