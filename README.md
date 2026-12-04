@@ -204,19 +204,19 @@ import "fake-indexeddb/auto";
 
 ## Quality
 
-Here's a comparison of fake-indexeddb and real browser IndexedDB implementations on [the Web Platform Tests IndexedDB suite](https://wpt.fyi/results/IndexedDB) as of <!-- last_updated_date_start -->November 8, 2026<!-- last_updated_date_end -->:
+Here's a comparison of fake-indexeddb and real browser IndexedDB implementations on [the Web Platform Tests IndexedDB suite](https://wpt.fyi/results/IndexedDB) as of <!-- last_updated_date_start -->December 4, 2026<!-- last_updated_date_end -->:
 
 <!-- DO NOT MANUALLY OVERWRITE THE TABLE BELOW! -->
 <!-- To update the results, run `pnpm run update-wpt-results` -->
 <!-- wpt_results_start -->
-<!-- wpt_results_total=1678 -->
+<!-- wpt_results_total=1686 -->
 | Implementation | Version | Passed | % |
 | --- | --- | --- | ---  |
-| Chrome | 159.0.8149.0 | 1672 | 99.6% |
-| Firefox | 160.0b5 | 1671 | 99.6% |
-| Safari | 256 preview | 1677 | 99.9% |
-| Ladybird | 1.0-d48145ebfce | 1668 | 99.4% |
-| fake-indexeddb | 6.2.8 | 1369 | 81.6% |
+| Chrome | 158.0.8127.107 | 1680 | 99.6% |
+| Firefox | 164.0a1 | 1679 | 99.6% |
+| Safari | 27.2 (22625.2.8.11.9) | 1513 | 89.7% |
+| Ladybird | 1.0-8bd3606c4c3 | 1678 | 99.5% |
+| fake-indexeddb | 6.2.9 | 1370 | 81.3% |
 <!-- wpt_results_end -->
 
 Keep in mind that these tests include a lot of edge cases (such as rare error conditions), so even hitting ~40% likely means that the core IndexedDB functionality is covered. Your app will probably work fine.
