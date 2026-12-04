@@ -207,9 +207,10 @@ const runVersionchangeTransaction = (
             connection.version = version;
 
             // Get rid of this setImmediate?
-            const transaction = connection.transaction(
+            const transaction = connection._createTransaction(
                 Array.from(connection.objectStoreNames),
                 "versionchange",
+                "default",
             );
 
             // associate the transaction with the open request for later lookup
