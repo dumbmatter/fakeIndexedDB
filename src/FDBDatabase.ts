@@ -12,6 +12,7 @@ import ObjectStore from "./lib/ObjectStore.js";
 import validateKeyPath from "./lib/validateKeyPath.js";
 import closeConnection from "./lib/closeConnection.js";
 import type {
+    FDBTransactionDurability,
     FDBTransactionOptions,
     KeyPath,
     TransactionMode,
@@ -183,10 +184,19 @@ class FDBDatabase extends FakeEventTarget {
     }
 
     public transaction(
-        storeNames: string | string[],
+        storeNames: string | Iterable<string>,
         mode?: TransactionMode,
         options?: FDBTransactionOptions,
     ) {
+        // storeNames is a `(DOMString or sequence<DOMString>)`: any iterable, like `db.objectStoreNames`, is a
+        // sequence, and anything else is converted to a string. https://webidl.spec.whatwg.org/#es-union
+        const scope =
+            typeof storeNames === "object" &&
+            storeNames !== null &&
+            storeNames[Symbol.iterator] !== undefined
+                ? Array.from(storeNames, (storeName) => `${storeName}`)
+                : [`${storeNames}`];
+
         mode = mode !== undefined ? mode : "readonly";
         if (
             mode !== "readonly" &&
@@ -213,18 +223,20 @@ class FDBDatabase extends FakeEventTarget {
             throw new InvalidStateError();
         }
 
-        if (!Array.isArray(storeNames)) {
-            storeNames = [storeNames];
-        }
-        if (storeNames.length === 0 && mode !== "versionchange") {
-            throw new InvalidAccessError();
-        }
-        for (const storeName of storeNames) {
+        for (const storeName of scope) {
             if (!this.objectStoreNames.contains(storeName)) {
                 throw new NotFoundError(
                     "No objectStore named " + storeName + " in this database",
                 );
             }
+        }
+        if (scope.length === 0) {
+            throw new InvalidAccessError();
+        }
+
+        // "versionchange" is a valid IDBTransactionMode, but only an upgrade can create such a transaction
+        if (mode !== "readonly" && mode !== "readwrite") {
+            throw new TypeError("Invalid mode: " + mode);
         }
 
         // the actual algo is more complex but this passes the IDB tests: https://webidl.spec.whatwg.org/#es-dictionary
@@ -242,6 +254,15 @@ class FDBDatabase extends FakeEventTarget {
             );
         }
 
+        return this._createTransaction(scope, mode, durability);
+    }
+
+    // Used by `transaction()`, and by `FDBFactory` to create the upgrade transaction
+    public _createTransaction(
+        storeNames: string[],
+        mode: TransactionMode,
+        durability: FDBTransactionDurability,
+    ) {
         const tx = new FDBTransaction(storeNames, mode, durability, this);
         this._rawDatabase.transactions.push(tx);
         this._rawDatabase.processTransactions(); // See if can start right away (async)
