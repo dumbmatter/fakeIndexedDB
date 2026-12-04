@@ -1,3 +1,7 @@
+# 6.2.9 (2026-12-04)
+
+- `IDBDatabase.transaction` now supports any iterable in `storeNames`, not just an array (#177 by @Asimmirzac)
+
 # 6.2.8 (2026-11-08)
 
 - Fixed regression in v6.2.6 when calling `transaction.abort()` in a request error handler (#174 by @nolanlawson)
