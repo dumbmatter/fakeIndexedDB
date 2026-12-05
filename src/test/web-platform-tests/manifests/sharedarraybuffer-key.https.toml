@@ -1,0 +1,8 @@
+["A SharedArrayBuffer can be used as an IndexedDB key"]
+expectation = "FAIL"
+
+["A SharedArrayBuffer in an array can be used as an IndexedDB key"]
+expectation = "FAIL"
+
+["A SharedArrayBuffer-backed view can be used as an IndexedDB key"]
+expectation = "FAIL"

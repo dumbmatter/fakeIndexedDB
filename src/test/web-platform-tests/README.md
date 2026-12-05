@@ -1,4 +1,4 @@
-These tests come from [web-platform-tests](https://github.com/w3c/web-platform-tests/tree/master/IndexedDB), last copied in October 2025 from commit [`c05ece9d6f`](https://github.com/web-platform-tests/wpt/commit/c05ece9d6f).
+These tests come from [web-platform-tests](https://github.com/w3c/web-platform-tests/tree/master/IndexedDB), last copied in December 2026 from commit [`47fcb9d`](https://github.com/web-platform-tests/wpt/commit/47fcb9d).
 
 ## Running the tests
 
@@ -53,3 +53,5 @@ node src/test/web-platform-tests/convert.js
 ```
 
 Assuming nothing substantial has changed in the structure of the tests, that should be all you have to do.
+
+Also note you'll probably want to `git commit --no-verify` to avoid adding our own formatting changes to the WPT files.
