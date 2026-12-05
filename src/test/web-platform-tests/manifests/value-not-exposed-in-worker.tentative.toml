@@ -1,0 +1,11 @@
+["Reading the IDBCursorWithValue value in a worker where RTCCertificate is not exposed throws a DataCloneError"]
+expectation = "FAIL"
+
+["Reading the get() result in a worker where RTCCertificate is not exposed throws a DataCloneError"]
+expectation = "FAIL"
+
+["Reading the getAll() result in a worker where RTCCertificate is not exposed throws a DataCloneError"]
+expectation = "FAIL"
+
+["Reading the getAllRecords() IDBRecord value in a worker where RTCCertificate is not exposed throws a DataCloneError"]
+expectation = "FAIL"

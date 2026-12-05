@@ -1065,6 +1065,8 @@ const promise_test = (func, name, properties) => {
     });
 };
 
+const promise_setup = () => {};
+
 const setup = () => {};
 
 const step_timeout = (fn, timeout, ...args) => {
@@ -1190,6 +1192,7 @@ const addToGlobal = {
     barrier_func,
     EventWatcher,
     format_value,
+    promise_setup,
     promise_test,
     setup,
     step_timeout,

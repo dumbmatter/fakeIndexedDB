@@ -1,0 +1,2 @@
+["Key path conversion: a self-referential array exhausts the stack"]
+expectation = "FAIL"
