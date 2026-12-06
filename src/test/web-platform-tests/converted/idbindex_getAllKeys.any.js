@@ -632,6 +632,13 @@ function index_get_all_test_setup(storeName, callback, testDescription) {
                 expectedRecords.push({key: attr, primaryKey: letter, value});
               }
             });
+            // Records were pushed in primary-key order; sort into index-key
+            // cursor order (index key ASC, then primary key ASC within each
+            // index key) so that filterWithGetAllRecordsOptions works correctly.
+            expectedRecords.sort((a, b) => {
+              const keyCmp = indexedDB.cmp(a.key, b.key);
+              return keyCmp !== 0 ? keyCmp : indexedDB.cmp(a.primaryKey, b.primaryKey);
+            });
             return;
           }
           case 'empty': {
@@ -791,7 +798,7 @@ function createGetAllRequest(
   if (options && options.count) {
     return queryTarget[getAllFunctionName](options.query, options.count);
   }
-  if (options && options.query) {
+  if (options && options.query !== undefined) {
     return queryTarget[getAllFunctionName](options.query);
   }
   return queryTarget[getAllFunctionName]();
@@ -840,8 +847,10 @@ function filterWithGetAllRecordsOptions(records, options) {
     return records;
   }
 
-  // Remove records that don't satisfy the query.
-  if (options.query) {
+  // Remove records that don't satisfy the query.  A null or omitted query
+  // uses an unbounded key range, so do not filter.  A query of 0 is a valid
+  // key and must be applied.
+  if (options.query !== undefined && options.query !== null) {
     let query = options.query;
     if (!(query instanceof IDBKeyRange)) {
       // Create an IDBKeyRange for the query's key value.
@@ -1452,6 +1461,14 @@ index_get_all_keys_test(
     /*storeName=*/ 'out-of-line', /*options=*/ {count: 10}, 'maxCount=10');
 
 index_get_all_keys_test(
+    /*storeName=*/ 'out-of-line', /*options=*/ {query: null},
+    'Get all keys with null query');
+
+index_get_all_keys_test(
+    /*storeName=*/ 'out-of-line', /*options=*/ {query: null, count: 10},
+    'maxCount=10 with null query');
+
+index_get_all_keys_test(
     /*storeName=*/ 'out-of-line',
     /*options=*/ {query: IDBKeyRange.bound('G', 'M')}, 'Get bound range');
 
@@ -1487,7 +1504,7 @@ index_get_all_keys_test(
 
 index_get_all_keys_test(
     /*storeName=*/ 'out-of-line',
-    /*options=*/ {query: 0}, 'maxCount=0');
+    /*options=*/ {count: 0}, 'maxCount=0');
 
 index_get_all_keys_test(
     /*storeName=*/ 'out-of-line',
