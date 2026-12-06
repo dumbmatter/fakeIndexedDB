@@ -114,6 +114,8 @@ global.location = {
     location: {},
 };
 global.self = global;
+// Lets the SharedArrayBuffer tests run: Node always exposes SharedArrayBuffer
+global.crossOriginIsolated = true;
 global.window = global;
 
 // This is currently used by the tests just to sniff whether the object is clonable or not
