@@ -1,5 +1,4 @@
 import FDBKeyRange from "./FDBKeyRange.js";
-import FDBObjectStore from "./FDBObjectStore.js";
 import cmp, { cmpKeys } from "./lib/cmp.js";
 import {
     DataError,
@@ -18,10 +17,16 @@ import type {
     Key,
     Value,
 } from "./lib/types.js";
+import type FDBObjectStore from "./FDBObjectStore.js";
 import type FDBRequest from "./FDBRequest.js";
 
+// "source instanceof FDBObjectStore" would be better, but importing FDBObjectStore here causes a runtime error due to
+// circular dependency when this file is loaded first.
+const isObjectStore = (source: CursorSource): source is FDBObjectStore =>
+    source[Symbol.toStringTag] === "IDBObjectStore";
+
 const getEffectiveObjectStore = (cursor: FDBCursor) => {
-    if (cursor.source instanceof FDBObjectStore) {
+    if (isObjectStore(cursor.source)) {
         return cursor.source;
     }
     return cursor.source.objectStore;
@@ -138,13 +143,12 @@ class FDBCursor {
 
     // https://w3c.github.io/IndexedDB/#iterate-a-cursor
     public _iterate(key?: Key, primaryKey?: Key): this | null {
-        const sourceIsObjectStore = this.source instanceof FDBObjectStore;
+        const sourceIsObjectStore = isObjectStore(this.source);
 
         // Can't use sourceIsObjectStore because TypeScript
-        const records =
-            this.source instanceof FDBObjectStore
-                ? this.source._rawObjectStore.records
-                : this.source._rawIndex.records;
+        const records = isObjectStore(this.source)
+            ? this.source._rawObjectStore.records
+            : this.source._rawIndex.records;
 
         let foundRecord;
         if (this.direction === "next") {
@@ -335,7 +339,7 @@ class FDBCursor {
                     !this._keyOnly &&
                     this.toString() === "[object IDBCursorWithValue]"
                 ) {
-                    if (this.source instanceof FDBObjectStore) {
+                    if (isObjectStore(this.source)) {
                         // Can't use sourceIsObjectStore because TypeScript
                         throw new Error("This should never happen");
                     }
@@ -377,10 +381,7 @@ class FDBCursor {
         if (effectiveObjectStore._rawObjectStore.deleted) {
             throw new InvalidStateError();
         }
-        if (
-            !(this.source instanceof FDBObjectStore) &&
-            this.source._rawIndex.deleted
-        ) {
+        if (!isObjectStore(this.source) && this.source._rawIndex.deleted) {
             throw new InvalidStateError();
         }
 
@@ -436,10 +437,7 @@ class FDBCursor {
         if (effectiveObjectStore._rawObjectStore.deleted) {
             throw new InvalidStateError();
         }
-        if (
-            !(this.source instanceof FDBObjectStore) &&
-            this.source._rawIndex.deleted
-        ) {
+        if (!isObjectStore(this.source) && this.source._rawIndex.deleted) {
             throw new InvalidStateError();
         }
 
@@ -482,10 +480,7 @@ class FDBCursor {
         if (effectiveObjectStore._rawObjectStore.deleted) {
             throw new InvalidStateError();
         }
-        if (
-            !(this.source instanceof FDBObjectStore) &&
-            this.source._rawIndex.deleted
-        ) {
+        if (!isObjectStore(this.source) && this.source._rawIndex.deleted) {
             throw new InvalidStateError();
         }
 
@@ -534,15 +529,12 @@ class FDBCursor {
         if (effectiveObjectStore._rawObjectStore.deleted) {
             throw new InvalidStateError();
         }
-        if (
-            !(this.source instanceof FDBObjectStore) &&
-            this.source._rawIndex.deleted
-        ) {
+        if (!isObjectStore(this.source) && this.source._rawIndex.deleted) {
             throw new InvalidStateError();
         }
 
         if (
-            this.source instanceof FDBObjectStore ||
+            isObjectStore(this.source) ||
             (this.direction !== "next" && this.direction !== "prev")
         ) {
             throw new InvalidAccessError();
@@ -606,10 +598,7 @@ class FDBCursor {
         if (effectiveObjectStore._rawObjectStore.deleted) {
             throw new InvalidStateError();
         }
-        if (
-            !(this.source instanceof FDBObjectStore) &&
-            this.source._rawIndex.deleted
-        ) {
+        if (!isObjectStore(this.source) && this.source._rawIndex.deleted) {
             throw new InvalidStateError();
         }
 
