@@ -1,3 +1,7 @@
+# Development
+
+- Fixed `SharedArrayBuffer` keys (#178 by @Asimmirzac)
+
 # 6.2.9 (2026-12-04)
 
 - `IDBDatabase.transaction` now supports any iterable in `storeNames`, not just an array (#177 by @Asimmirzac)
