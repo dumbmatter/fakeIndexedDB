@@ -53,6 +53,17 @@ const valueToKeyWithoutThrowing = (
             length = input.byteLength;
         }
 
+        // Let bytes be the result of getting a copy of the bytes held by the buffer source input.
+        // Return a new key with type binary and value bytes.
+        if (isSharedArrayBuffer(arrayBuffer)) {
+            // SharedArrayBuffer.prototype.slice returns another SharedArrayBuffer, but a binary key must be a plain
+            // ArrayBuffer
+            const copy = new ArrayBuffer(length);
+            new Uint8Array(copy).set(
+                new Uint8Array(arrayBuffer, offset, length),
+            );
+            return copy;
+        }
         return arrayBuffer.slice(offset, offset + length);
     } else if (Array.isArray(input)) {
         if (seen === undefined) {
