@@ -51,6 +51,10 @@ class FDBTransaction extends FakeEventTarget {
         operation: () => void;
         request: FDBRequest;
     }[] = [];
+    // Index of the next request to process in _requests. Taking requests by
+    // index (instead of Array#shift, which is O(n)) keeps a transaction with
+    // many queued requests linear instead of quadratic.
+    private _requestsHead = 0;
 
     public _createdIndexes = new Set<Index>();
     public _createdObjectStores = new Set<ObjectStore>();
@@ -93,7 +97,8 @@ class FDBTransaction extends FakeEventTarget {
         }
 
         // Should this directly remove from _requests?
-        for (const { request } of this._requests) {
+        for (let i = this._requestsHead; i < this._requests.length; i++) {
+            const { request } = this._requests[i];
             if (request.readyState !== "done") {
                 request.readyState = "done"; // This will cancel execution of this request's operation
                 if (request.source) {
@@ -230,8 +235,9 @@ class FDBTransaction extends FakeEventTarget {
         // Remove from request queue - cursor ones will be added back if necessary by cursor.continue and such
         let operation;
         let request;
-        while (this._requests.length > 0) {
-            const r = this._requests.shift();
+        while (this._requestsHead < this._requests.length) {
+            const r = this._requests[this._requestsHead];
+            this._requestsHead += 1;
 
             // This should only be false if transaction was aborted
             if (r && r.request.readyState !== "done") {
@@ -239,6 +245,16 @@ class FDBTransaction extends FakeEventTarget {
                 operation = r.operation;
                 break;
             }
+        }
+
+        // Drop the processed requests once they make up most of the queue, so the
+        // array does not grow without bound (amortized O(1) per request).
+        if (
+            this._requestsHead > 1024 &&
+            this._requestsHead * 2 >= this._requests.length
+        ) {
+            this._requests.splice(0, this._requestsHead);
+            this._requestsHead = 0;
         }
 
         if (request && operation) {
