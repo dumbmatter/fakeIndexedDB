@@ -8,6 +8,7 @@ import {
     TransactionInactiveError,
 } from "./lib/errors.js";
 import extractKey from "./lib/extractKey.js";
+import { objectStores } from "./lib/objectStores.js";
 import valueToKey from "./lib/valueToKey.js";
 import { cloneValueForInsertion } from "./lib/cloneValueForInsertion.js";
 import type {
@@ -20,10 +21,10 @@ import type {
 import type FDBObjectStore from "./FDBObjectStore.js";
 import type FDBRequest from "./FDBRequest.js";
 
-// "source instanceof FDBObjectStore" would be better, but importing FDBObjectStore here causes a runtime error due to
-// circular dependency when this file is loaded first.
+// Works like "source instanceof FDBObjectStore", which can't be used here because importing FDBObjectStore causes a
+// runtime error due to circular dependency when this file is loaded first.
 const isObjectStore = (source: CursorSource): source is FDBObjectStore =>
-    source[Symbol.toStringTag] === "IDBObjectStore";
+    objectStores.has(source);
 
 const getEffectiveObjectStore = (cursor: FDBCursor) => {
     if (isObjectStore(cursor.source)) {
