@@ -170,7 +170,8 @@ class ObjectStore {
 
                 let i = 0; // Just to run the loop at least once
                 while (i >= 0) {
-                    if (typeof object !== "object") {
+                    if (typeof object !== "object" || object === null) {
+                        rollbackKeyGenerator();
                         throw new DataError();
                     }
 
