@@ -15,7 +15,7 @@ const canInjectKey = (keyPath: KeyPath, value: Value) => {
     identifiers.pop();
 
     for (const identifier of identifiers) {
-        if (typeof value !== "object" && !Array.isArray(value)) {
+        if (typeof value !== "object" || value === null) {
             return false;
         }
 
@@ -27,7 +27,7 @@ const canInjectKey = (keyPath: KeyPath, value: Value) => {
         value = value[identifier];
     }
 
-    return typeof value === "object" || Array.isArray(value);
+    return typeof value === "object" && value !== null;
 };
 
 export default canInjectKey;
