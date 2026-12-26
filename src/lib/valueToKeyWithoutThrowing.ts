@@ -72,7 +72,8 @@ const valueToKeyWithoutThrowing = (
             // If seen contains input, then return "invalid value".
             return INVALID_VALUE;
         } else {
-            seen = new Set([...seen]);
+            // Set |seen| to a [=list/clone=] of |seen|.
+            seen = new Set([...seen]); // Fixes issue #184
         }
         seen.add(input);
 
