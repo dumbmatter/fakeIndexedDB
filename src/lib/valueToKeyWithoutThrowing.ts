@@ -71,6 +71,8 @@ const valueToKeyWithoutThrowing = (
         } else if (seen.has(input)) {
             // If seen contains input, then return "invalid value".
             return INVALID_VALUE;
+        } else {
+            seen = new Set([...seen]);
         }
         seen.add(input);
 
