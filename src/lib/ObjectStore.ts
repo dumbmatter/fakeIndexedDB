@@ -259,7 +259,9 @@ class ObjectStore {
             throw err;
         }
 
-        return newRecord.key;
+        return typeof newRecord.key === "object"
+            ? structuredClone(newRecord.key)
+            : newRecord.key;
     }
 
     // http://www.w3.org/TR/2015/REC-IndexedDB-20150108/#dfn-steps-for-deleting-records-from-an-object-store
