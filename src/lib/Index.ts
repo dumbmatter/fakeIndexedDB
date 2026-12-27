@@ -47,7 +47,7 @@ class Index {
     public getKey(key: FDBKeyRange | Key) {
         const record = this.records.get(key);
 
-        return record !== undefined ? record.value : undefined;
+        return record !== undefined ? structuredClone(record.value) : undefined;
     }
 
     // http://w3c.github.io/IndexedDB/#retrieve-multiple-referenced-values-from-an-index
