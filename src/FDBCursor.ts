@@ -46,7 +46,7 @@ const makeKeyRange = (
             continue;
         }
 
-        if (lower === undefined || cmpKeys(lower, lowerTemp) === 1) {
+        if (lower === undefined || cmpKeys(lower, lowerTemp) === -1) {
             lower = lowerTemp;
         }
     }
@@ -55,13 +55,15 @@ const makeKeyRange = (
             continue;
         }
 
-        if (upper === undefined || cmpKeys(upper, upperTemp) === -1) {
+        if (upper === undefined || cmpKeys(upper, upperTemp) === 1) {
             upper = upperTemp;
         }
     }
 
     if (lower !== undefined && upper !== undefined) {
-        return FDBKeyRange.bound(lower, upper);
+        // Avoid FDBKeyRange.bound since it throws if lower > upper, which
+        // happens in idbcursor-continue.any.js. Just match nothing in that case
+        return new FDBKeyRange(lower, upper, false, false);
     }
     if (lower !== undefined) {
         return FDBKeyRange.lowerBound(lower);
