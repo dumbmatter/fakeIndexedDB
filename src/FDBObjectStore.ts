@@ -16,7 +16,6 @@ import {
 import extractKey from "./lib/extractKey.js";
 import FakeDOMStringList from "./lib/FakeDOMStringList.js";
 import Index from "./lib/Index.js";
-import { objectStores } from "./lib/objectStores.js";
 import validateKeyPath from "./lib/validateKeyPath.js";
 import valueToKey from "./lib/valueToKey.js";
 import valueToKeyRange from "./lib/valueToKeyRange.js";
@@ -117,8 +116,6 @@ class FDBObjectStore {
         this.indexNames = new FakeDOMStringList(
             ...Array.from(rawObjectStore.rawIndexes.keys()).sort(),
         );
-
-        objectStores.add(this);
     }
 
     get name() {
