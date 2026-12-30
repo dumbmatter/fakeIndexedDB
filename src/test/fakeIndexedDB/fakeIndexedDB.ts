@@ -1039,6 +1039,93 @@ describe("fakeIndexedDB Tests", () => {
         };
     });
 
+    it("Cursor performance with bounds should be reasonable (PR #187)", async () => {
+        const N = 5000;
+        const openreq = fakeIndexedDB.open("test187");
+        openreq.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            const store = db.createObjectStore("items", {
+                keyPath: "key",
+                autoIncrement: true,
+            });
+            for (let i = 0; i < N; i++) {
+                store.put({ i });
+            }
+        };
+        return new Promise<void>((resolve, reject) => {
+            openreq.onsuccess = (event) => {
+                const db = event.target.result;
+
+                let count = 0;
+                const req = db
+                    .transaction("items")
+                    .objectStore("items")
+                    .openCursor(FDBKeyRange.lowerBound(0));
+                req.onsuccess = (event2: any) => {
+                    try {
+                        const cursor = event2.target.result;
+                        if (cursor) {
+                            assert.equal(cursor.key, ++count);
+                            cursor.continue();
+                        } else {
+                            assert.equal(count, N);
+                            resolve();
+                        }
+                    } catch (err) {
+                        reject(err);
+                    }
+                };
+                req.onerror = (event2: any) => {
+                    reject(event2.target.error);
+                };
+            };
+        });
+    });
+
+    it("continue() with value outside range returns nothing (addendum to PR #187)", async () => {
+        // Same as idbcursor-continue.any.js's "IDBCursor.continue() - within single key range"
+        // basically, explicitly ensure we don't try to create a key range where lower > upper
+        const openreq = fakeIndexedDB.open("test187-2");
+        openreq.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            const store = db.createObjectStore("items", {
+                keyPath: "key",
+                autoIncrement: true,
+            });
+            for (let i = 0; i < 2; i++) {
+                store.put({ i });
+            }
+        };
+        return new Promise<void>((resolve, reject) => {
+            openreq.onsuccess = (event) => {
+                const db = event.target.result;
+
+                let count = 0;
+                const req = db
+                    .transaction("items")
+                    .objectStore("items")
+                    .openCursor(1);
+                req.onsuccess = (event2: any) => {
+                    try {
+                        const cursor = event2.target.result;
+                        if (cursor) {
+                            assert.equal(cursor.key, ++count);
+                            cursor.continue(5); // beyond the end of the range
+                        } else {
+                            assert.equal(count, 1); // we stop iterating
+                            resolve();
+                        }
+                    } catch (err) {
+                        reject(err);
+                    }
+                };
+                req.onerror = (event2: any) => {
+                    reject(event2.target.error);
+                };
+            };
+        });
+    });
+
     it('FDBObjectStore.add/put correctly distinguishes between "value at keyPath is undefined" and "keyPath is not present" when autoIncrement is true (issue #110)', (done) => {
         const request = fakeIndexedDB.open("test110");
         request.onupgradeneeded = () => {
