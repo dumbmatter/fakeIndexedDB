@@ -27,12 +27,10 @@ const getEffectiveObjectStore = (cursor: FDBCursor) => {
     return cursor.source.objectStore;
 };
 
-// This takes a key range, a list of lower bounds, and a list of upper bounds and combines them all into a single key
-// range. It does not handle gt/gte distinctions, because it doesn't really matter much anyway, since for next/prev
-// cursor iteration it'd also have to look at values to be precise, which would be complicated. This should get us 99%
-// of the way there.
+// Validate the full span before narrowing the scan. A bound may have changed
+// while the request was pending and can now cause a DataError.
 const makeKeyRange = (
-    range: FDBKeyRange,
+    range: FDBKeyRange | undefined,
     lowers: (Key | undefined)[],
     uppers: (Key | undefined)[],
 ) => {
@@ -146,10 +144,33 @@ class FDBCursor {
                 ? this.source._rawObjectStore.records
                 : this.source._rawIndex.records;
 
+        const descending =
+            this.direction === "prev" || this.direction === "prevunique";
+        const bounds = [key, this._position];
+        let range = descending
+            ? makeKeyRange(this._range, [], bounds)
+            : makeKeyRange(this._range, bounds, []);
+
+        // Keep the validated copies for mutable keys. For primitive keys,
+        // seek inclusively for duplicates and let crossed bounds match nothing.
+        const start = key ?? this._position;
+        if (
+            range &&
+            start !== undefined &&
+            start !== (descending ? range.upper : range.lower) &&
+            [range.lower, range.upper, key, this._position].every(
+                (bound) => typeof bound !== "object",
+            )
+        ) {
+            range = descending
+                ? new FDBKeyRange(range.lower, start, false, false)
+                : new FDBKeyRange(start, range.upper, false, false);
+        }
+        const candidates = records.values(range, descending ? "prev" : "next");
+
         let foundRecord;
         if (this.direction === "next") {
-            const range = makeKeyRange(this._range, [key, this._position], []);
-            for (const record of records.values(range)) {
+            for (const record of candidates) {
                 const cmpResultKey =
                     key !== undefined ? cmpKeys(record.key, key) : undefined;
                 const cmpResultPosition =
@@ -198,11 +219,7 @@ class FDBCursor {
                 break;
             }
         } else if (this.direction === "nextunique") {
-            // This could be done without iterating, if the range was defined slightly better (to handle gt/gte cases).
-            // But the performance difference should be small, and that wouldn't work anyway for directions where the
-            // value needs to be used (like next and prev).
-            const range = makeKeyRange(this._range, [key, this._position], []);
-            for (const record of records.values(range)) {
+            for (const record of candidates) {
                 if (key !== undefined) {
                     if (cmpKeys(record.key, key) === -1) {
                         continue;
@@ -222,8 +239,7 @@ class FDBCursor {
                 break;
             }
         } else if (this.direction === "prev") {
-            const range = makeKeyRange(this._range, [], [key, this._position]);
-            for (const record of records.values(range, "prev")) {
+            for (const record of candidates) {
                 const cmpResultKey =
                     key !== undefined ? cmpKeys(record.key, key) : undefined;
                 const cmpResultPosition =
@@ -273,8 +289,7 @@ class FDBCursor {
             }
         } else if (this.direction === "prevunique") {
             let tempRecord;
-            const range = makeKeyRange(this._range, [], [key, this._position]);
-            for (const record of records.values(range, "prev")) {
+            for (const record of candidates) {
                 if (key !== undefined) {
                     if (cmpKeys(record.key, key) === 1) {
                         continue;
