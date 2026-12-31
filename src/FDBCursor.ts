@@ -17,10 +17,18 @@ import type {
     Key,
     Value,
 } from "./lib/types.js";
+import type FDBIndex from "./FDBIndex.js";
+import type FDBObjectStore from "./FDBObjectStore.js";
 import type FDBRequest from "./FDBRequest.js";
 
+// These check a property instead of using `instanceof`, because importing the classes here would be a circular import
+const isObjectStore = (source: CursorSource): source is FDBObjectStore =>
+    "_rawObjectStore" in source;
+const isIndex = (source: CursorSource): source is FDBIndex =>
+    "_rawIndex" in source;
+
 const getEffectiveObjectStore = (cursor: FDBCursor) => {
-    if ("_rawObjectStore" in cursor.source) {
+    if (isObjectStore(cursor.source)) {
         return cursor.source;
     }
     return cursor.source.objectStore;
@@ -137,13 +145,12 @@ class FDBCursor {
 
     // https://w3c.github.io/IndexedDB/#iterate-a-cursor
     public _iterate(key?: Key, primaryKey?: Key): this | null {
-        const sourceIsObjectStore = "_rawObjectStore" in this.source;
+        const sourceIsObjectStore = isObjectStore(this.source);
 
         // Can't use sourceIsObjectStore because TypeScript
-        const records =
-            "_rawObjectStore" in this.source
-                ? this.source._rawObjectStore.records
-                : this.source._rawIndex.records;
+        const records = isObjectStore(this.source)
+            ? this.source._rawObjectStore.records
+            : this.source._rawIndex.records;
 
         let foundRecord;
         if (this.direction === "next") {
@@ -334,7 +341,7 @@ class FDBCursor {
                     !this._keyOnly &&
                     this.toString() === "[object IDBCursorWithValue]"
                 ) {
-                    if ("_rawObjectStore" in this.source) {
+                    if (isObjectStore(this.source)) {
                         // Can't use sourceIsObjectStore because TypeScript
                         throw new Error("This should never happen");
                     }
@@ -360,7 +367,7 @@ class FDBCursor {
         }
 
         const effectiveObjectStore = getEffectiveObjectStore(this);
-        const effectiveKey = Object.hasOwn(this.source, "_rawIndex")
+        const effectiveKey = isIndex(this.source)
             ? this.primaryKey
             : this._position;
         const transaction = effectiveObjectStore.transaction;
@@ -376,7 +383,7 @@ class FDBCursor {
         if (effectiveObjectStore._rawObjectStore.deleted) {
             throw new InvalidStateError();
         }
-        if ("_rawIndex" in this.source && this.source._rawIndex.deleted) {
+        if (isIndex(this.source) && this.source._rawIndex.deleted) {
             throw new InvalidStateError();
         }
 
@@ -432,7 +439,7 @@ class FDBCursor {
         if (effectiveObjectStore._rawObjectStore.deleted) {
             throw new InvalidStateError();
         }
-        if ("_rawIndex" in this.source && this.source._rawIndex.deleted) {
+        if (isIndex(this.source) && this.source._rawIndex.deleted) {
             throw new InvalidStateError();
         }
 
@@ -475,7 +482,7 @@ class FDBCursor {
         if (effectiveObjectStore._rawObjectStore.deleted) {
             throw new InvalidStateError();
         }
-        if ("_rawIndex" in this.source && this.source._rawIndex.deleted) {
+        if (isIndex(this.source) && this.source._rawIndex.deleted) {
             throw new InvalidStateError();
         }
 
@@ -524,12 +531,12 @@ class FDBCursor {
         if (effectiveObjectStore._rawObjectStore.deleted) {
             throw new InvalidStateError();
         }
-        if ("_rawIndex" in this.source && this.source._rawIndex.deleted) {
+        if (isIndex(this.source) && this.source._rawIndex.deleted) {
             throw new InvalidStateError();
         }
 
         if (
-            "_rawObjectStore" in this.source ||
+            isObjectStore(this.source) ||
             (this.direction !== "next" && this.direction !== "prev")
         ) {
             throw new InvalidAccessError();
@@ -577,7 +584,7 @@ class FDBCursor {
 
     public delete() {
         const effectiveObjectStore = getEffectiveObjectStore(this);
-        const effectiveKey = Object.hasOwn(this.source, "_rawIndex")
+        const effectiveKey = isIndex(this.source)
             ? this.primaryKey
             : this._position;
         const transaction = effectiveObjectStore.transaction;
@@ -593,7 +600,7 @@ class FDBCursor {
         if (effectiveObjectStore._rawObjectStore.deleted) {
             throw new InvalidStateError();
         }
-        if ("_rawIndex" in this.source && this.source._rawIndex.deleted) {
+        if (isIndex(this.source) && this.source._rawIndex.deleted) {
             throw new InvalidStateError();
         }
 
