@@ -201,45 +201,92 @@ export default class BinarySearchTree {
         yield* this.getRecords(EVERYTHING_KEY_RANGE, descending);
     }
 
+    /**
+     * Search for records in the binary tree, scoped to the `keyRange` in `descending` order.
+     * Optionally you can add a `startRecordOpen` which skips _past_ this record at the start if provided.
+     * (Note "start" here depends on descending vs non-descending.)
+     * @param keyRange
+     * @param descending
+     * @param startRecordOpen
+     */
     *getRecords(
         keyRange: FDBKeyRange,
-        descending: boolean = false,
+        descending: boolean,
+        startRecordOpen?: Record,
     ): Generator<Record> {
-        yield* this._getRecordsForNode(this._root, keyRange, descending);
+        yield* this._getRecordsForNode(
+            this._root,
+            keyRange,
+            descending,
+            startRecordOpen,
+        );
     }
 
     private *_getRecordsForNode(
         node: Node | undefined,
         keyRange: FDBKeyRange,
-        descending: boolean = false,
+        descending: boolean,
+        startRecordOpen?: Record,
     ): Generator<Record> {
         if (!node) {
             return;
         }
-        yield* this._findRecords(node, keyRange, descending);
+        yield* this._findRecords(node, keyRange, descending, startRecordOpen);
     }
 
     private *_findRecords(
         node: Node,
         keyRange: FDBKeyRange,
-        descending: boolean = false,
+        descending: boolean,
+        startRecordOpen?: Record,
     ): Generator<Record> {
-        const { lower, upper, lowerOpen, upperOpen } = keyRange;
+        const { lower, upper } = keyRange;
+        let { lowerOpen, upperOpen } = keyRange;
         const {
-            record: { key },
+            record: { key, value },
         } = node;
+        let comparingValue = false;
 
-        const lowerComparison = lower === undefined ? -1 : cmpKeys(lower, key);
-        const upperComparison = upper === undefined ? 1 : cmpKeys(upper, key);
+        let lowerComparison = lower === undefined ? -1 : cmpKeys(lower, key);
+
+        if (
+            !descending &&
+            lowerComparison === 0 &&
+            startRecordOpen !== undefined &&
+            cmpKeys(key, startRecordOpen.key) === 0
+        ) {
+            // the lower+ascending key matches startRecordOpen's key, compare by value
+            lowerComparison = cmpKeys(startRecordOpen.value, value);
+            lowerOpen = true; // implied by startRecordOpen
+            comparingValue = true;
+        }
+
+        let upperComparison = upper === undefined ? 1 : cmpKeys(upper, key);
+
+        if (
+            descending &&
+            upperComparison === 0 &&
+            startRecordOpen !== undefined &&
+            cmpKeys(key, startRecordOpen.key) === 0
+        ) {
+            // the upper+descending key matches startRecordOpen's key, compare by value
+            upperComparison = cmpKeys(startRecordOpen.value, value);
+            upperOpen = true; // implied by startRecordOpen
+            comparingValue = true;
+        }
 
         // if keys are non-unique then we need to go left/right even for equality
         // else we can just do LT/GT rather than LTE/GTE as a slight optimization
-        const moreLeft = this._keysAreUnique
-            ? lowerComparison < 0
-            : lowerComparison <= 0;
-        const moreRight = this._keysAreUnique
-            ? upperComparison > 0
-            : upperComparison >= 0;
+        // note that if we are using startRecordOpen for this branch of the comparison,
+        // then we can also assume no duplicates (since key+value combos are unique) and optimize
+        const moreLeft =
+            this._keysAreUnique || (!descending && comparingValue)
+                ? lowerComparison < 0
+                : lowerComparison <= 0;
+        const moreRight =
+            this._keysAreUnique || (descending && comparingValue)
+                ? upperComparison > 0
+                : upperComparison >= 0;
 
         // in descending mode we start with rightmost nodes, else leftmost
         const moreStart = descending ? moreRight : moreLeft;
@@ -256,7 +303,12 @@ export default class BinarySearchTree {
             : upperComparison >= 0;
 
         if (moreStart && node[start]) {
-            yield* this._findRecords(node[start], keyRange, descending);
+            yield* this._findRecords(
+                node[start],
+                keyRange,
+                descending,
+                startRecordOpen,
+            );
         }
 
         if (lowerMatches && upperMatches && !node.deleted) {
@@ -264,7 +316,12 @@ export default class BinarySearchTree {
         }
 
         if (moreEnd && node[end]) {
-            yield* this._findRecords(node[end], keyRange, descending);
+            yield* this._findRecords(
+                node[end],
+                keyRange,
+                descending,
+                startRecordOpen,
+            );
         }
     }
 

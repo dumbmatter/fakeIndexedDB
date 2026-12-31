@@ -14,7 +14,7 @@ class RecordStore {
 
     public get(key: Key | FDBKeyRange) {
         const range = key instanceof FDBKeyRange ? key : FDBKeyRange.only(key);
-        return this.records.getRecords(range).next().value;
+        return this.records.getRecords(range, false).next().value;
     }
 
     /**
@@ -32,7 +32,7 @@ class RecordStore {
     public delete(key: Key | FDBKeyRange) {
         const range = key instanceof FDBKeyRange ? key : FDBKeyRange.only(key);
 
-        const deletedRecords = [...this.records.getRecords(range)];
+        const deletedRecords = [...this.records.getRecords(range, false)];
 
         for (const record of deletedRecords) {
             this.records.delete(record);
@@ -60,10 +60,14 @@ class RecordStore {
         return deletedRecords;
     }
 
-    public values(range?: FDBKeyRange, direction: FDBCursorDirection = "next") {
+    public values(
+        range?: FDBKeyRange,
+        direction: FDBCursorDirection = "next",
+        startRecordOpen?: Record,
+    ) {
         const descending = direction === "prev" || direction === "prevunique";
         const records = range
-            ? this.records.getRecords(range, descending)
+            ? this.records.getRecords(range, descending, startRecordOpen)
             : this.records.getAllRecords(descending);
 
         return {

@@ -146,10 +146,19 @@ class FDBCursor {
                 ? this.source._rawObjectStore.records
                 : this.source._rawIndex.records;
 
+        const startRecordOpen =
+            this._position !== undefined && !sourceIsObjectStore
+                ? { key: this._position, value: this._objectStorePosition }
+                : undefined;
+
         let foundRecord;
         if (this.direction === "next") {
             const range = makeKeyRange(this._range, [key, this._position], []);
-            for (const record of records.values(range)) {
+            for (const record of records.values(
+                range,
+                "next",
+                startRecordOpen,
+            )) {
                 const cmpResultKey =
                     key !== undefined ? cmpKeys(record.key, key) : undefined;
                 const cmpResultPosition =
@@ -202,7 +211,11 @@ class FDBCursor {
             // But the performance difference should be small, and that wouldn't work anyway for directions where the
             // value needs to be used (like next and prev).
             const range = makeKeyRange(this._range, [key, this._position], []);
-            for (const record of records.values(range)) {
+            for (const record of records.values(
+                range,
+                "next",
+                startRecordOpen,
+            )) {
                 if (key !== undefined) {
                     if (cmpKeys(record.key, key) === -1) {
                         continue;
@@ -223,7 +236,11 @@ class FDBCursor {
             }
         } else if (this.direction === "prev") {
             const range = makeKeyRange(this._range, [], [key, this._position]);
-            for (const record of records.values(range, "prev")) {
+            for (const record of records.values(
+                range,
+                "prev",
+                startRecordOpen,
+            )) {
                 const cmpResultKey =
                     key !== undefined ? cmpKeys(record.key, key) : undefined;
                 const cmpResultPosition =
@@ -274,7 +291,11 @@ class FDBCursor {
         } else if (this.direction === "prevunique") {
             let tempRecord;
             const range = makeKeyRange(this._range, [], [key, this._position]);
-            for (const record of records.values(range, "prev")) {
+            for (const record of records.values(
+                range,
+                "prev",
+                startRecordOpen,
+            )) {
                 if (key !== undefined) {
                     if (cmpKeys(record.key, key) === 1) {
                         continue;
