@@ -1126,4 +1126,43 @@ describe("fakeIndexedDB Tests", () => {
         assert.deepStrictEqual(v2, { id: 2, val: "b" });
         assert.equal(v3, undefined);
     });
+
+    it("Transaction with many requests should have reasonable performance (issue #181)", async () => {
+        const N = 50000;
+        const openreq = fakeIndexedDB.open("test181");
+        openreq.onupgradeneeded = (event) => {
+            const db = event.target.result;
+            db.createObjectStore("items", {
+                keyPath: "key",
+            });
+        };
+        await new Promise<void>((resolve, reject) => {
+            openreq.onsuccess = (event) => {
+                try {
+                    const db = event.target.result;
+                    const txn = db.transaction("items");
+
+                    for (let i = 0; i < N; i++) {
+                        const req = txn.objectStore("items").count();
+                        req.onsuccess = (event2: any) => {
+                            try {
+                                assert.equal(0, event2.target.result);
+                            } catch (err) {
+                                reject(err);
+                            }
+                            req.onerror = (event2: any) => {
+                                reject(event2.target.error);
+                            };
+                        };
+                    }
+                    txn.oncomplete = () => resolve();
+                    txn.onerror = (event2: any) => {
+                        reject(event2.target.error);
+                    };
+                } catch (err) {
+                    reject(err);
+                }
+            };
+        });
+    });
 });

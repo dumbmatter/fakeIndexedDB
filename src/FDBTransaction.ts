@@ -10,6 +10,7 @@ import FakeDOMStringList from "./lib/FakeDOMStringList.js";
 import FakeEvent from "./lib/FakeEvent.js";
 import FakeEventTarget from "./lib/FakeEventTarget.js";
 import { queueTask } from "./lib/scheduling.js";
+import TinyQueue from "./lib/tinyQueue.js";
 import type FDBDatabase from "./FDBDatabase.js";
 import type {
     EventCallback,
@@ -47,10 +48,10 @@ class FDBTransaction extends FakeEventTarget {
         () => void
     >();
     public _scope: Set<string>;
-    private _requests: {
+    private _requests: TinyQueue<{
         operation: () => void;
         request: FDBRequest;
-    }[] = [];
+    }> = new TinyQueue();
 
     public _createdIndexes = new Set<Index>();
     public _createdObjectStores = new Set<ObjectStore>();
