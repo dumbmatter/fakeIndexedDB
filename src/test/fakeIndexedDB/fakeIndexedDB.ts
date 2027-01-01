@@ -1010,6 +1010,62 @@ describe("fakeIndexedDB Tests", () => {
         assert.equal(dataView2.getUint32(0), 1234567890);
     });
 
+    it("Iterating an index with duplicate keys should be reasonable", async () => {
+        const N = 5000;
+        const openreq = fakeIndexedDB.open("test-dup-multi-entry");
+        await new Promise<void>((resolve, reject) => {
+            openreq.onupgradeneeded = (event) => {
+                try {
+                    const db = event.target.result;
+                    const store = db.createObjectStore("items", {
+                        keyPath: "key",
+                    });
+                    for (let i = 0; i < N; i++) {
+                        store.put({ key: i, tag: "foo" });
+                    }
+                    store.createIndex("tag", "tag", {
+                        multiEntry: true,
+                    });
+                    resolve();
+                } catch (err) {
+                    reject(err);
+                }
+            };
+        });
+        await new Promise<void>((resolve, reject) => {
+            let count = 0;
+            openreq.onsuccess = (event) => {
+                try {
+                    const db = event.target.result;
+                    const request = db
+                        .transaction("items")
+                        .objectStore("items")
+                        .index("tag")
+                        .openCursor();
+                    request.onsuccess = (event2: any) => {
+                        try {
+                            const cursor = event2.target.result;
+                            if (cursor) {
+                                assert.equal(count++, cursor.primaryKey);
+                                cursor.continue();
+                            } else {
+                                assert.equal(count, N);
+                                resolve();
+                            }
+                        } catch (err) {
+                            reject(err);
+                        }
+                    };
+                    request.onerror = (event2: any) => {
+                        reject(event2.target.error);
+                    };
+                } catch (err) {
+                    reject(err);
+                }
+            };
+        });
+    });
+
     it("FDBObjectStore.count performance should be reasonable (issue #94)", (done) => {
         const N = 10000;
         const openreq = fakeIndexedDB.open("test94");

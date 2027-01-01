@@ -2,8 +2,12 @@ import * as assert from "assert";
 import BinarySearchTree from "../../lib/binarySearchTree.js";
 import FDBKeyRange from "../../FDBKeyRange.js";
 
-const assertRecordsEqual = <T>(actual: Iterable<T>, expected: Array<T>) => {
-    assert.deepStrictEqual([...actual], expected);
+const assertRecordsEqual = <T>(
+    actual: Iterable<T>,
+    expected: Array<T>,
+    message?: string,
+) => {
+    assert.deepStrictEqual([...actual], expected, message);
 };
 
 describe("binarySearchTree", () => {
@@ -104,7 +108,7 @@ describe("binarySearchTree", () => {
             key: "b",
             value: "b",
         });
-        assertRecordsEqual(tree.getRecords(FDBKeyRange.only("b")), [
+        assertRecordsEqual(tree.getRecords(FDBKeyRange.only("b"), false), [
             {
                 key: "b",
                 value: "b",
@@ -112,7 +116,7 @@ describe("binarySearchTree", () => {
         ]);
 
         assert.equal(tree.get({ key: "x", value: "x" }), undefined);
-        assertRecordsEqual(tree.getRecords(FDBKeyRange.only("x")), []);
+        assertRecordsEqual(tree.getRecords(FDBKeyRange.only("x"), false), []);
     });
 
     it("throws an error on overwrite if noOverwrite=true", () => {
@@ -261,6 +265,87 @@ describe("binarySearchTree", () => {
                     ],
                 );
             });
+        });
+    });
+
+    describe("startRecordOpen", () => {
+        function startRecordOpenTest(descending: boolean) {
+            const tree = new BinarySearchTree(false);
+            const records = [
+                { key: "a", value: 1 },
+                { key: "a", value: 2 },
+                { key: "a", value: 3 },
+                { key: "a", value: 4 },
+                { key: "a", value: 5 },
+            ];
+            for (const record of records) {
+                tree.put(record);
+            }
+
+            for (let i = 0; i <= records.length + 1; i++) {
+                assertRecordsEqual(
+                    tree.getRecords(FDBKeyRange.only("a"), descending, {
+                        key: "a",
+                        value: i,
+                    }),
+                    descending
+                        ? records.slice(0, Math.max(0, i - 1)).reverse()
+                        : records.slice(i),
+                    `Testing descending=${descending}, i=${i}`,
+                );
+            }
+        }
+
+        [false, true].forEach((descending) => {
+            it(`Can search by startRecordOpen, descending=${descending}`, () => {
+                startRecordOpenTest(descending);
+            });
+        });
+
+        it("Is not fooled by values that match but keys that do not", () => {
+            const tree = new BinarySearchTree(false);
+            const records = [
+                { key: "a", value: 3 },
+                { key: "b", value: 2 },
+                { key: "c", value: 1 },
+            ];
+            for (const record of records) {
+                tree.put(record);
+            }
+            // this test fails if you omit the `cmpKeys(key, startRecordOpen.key) === 0` check
+            assertRecordsEqual(
+                tree.getRecords(FDBKeyRange.only("b"), false, {
+                    key: "a",
+                    value: 3,
+                }),
+                [{ key: "b", value: 2 }],
+            );
+            assertRecordsEqual(
+                tree.getRecords(FDBKeyRange.only("c"), false, {
+                    key: "b",
+                    value: 2,
+                }),
+                [{ key: "c", value: 1 }],
+            );
+        });
+
+        it("Is not fooled by key comparisons that are not equal but values that match", () => {
+            const tree = new BinarySearchTree(false);
+            const records = [
+                { key: "a", value: 3 },
+                { key: "b", value: 2 },
+            ];
+            for (const record of records) {
+                tree.put(record);
+            }
+            // this test fails if you omit the `lowerComparison === 0` check
+            assertRecordsEqual(
+                tree.getRecords(FDBKeyRange.only("b"), false, {
+                    key: "a",
+                    value: 2,
+                }),
+                [{ key: "b", value: 2 }],
+            );
         });
     });
 });
